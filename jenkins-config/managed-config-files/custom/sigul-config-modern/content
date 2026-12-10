@@ -1,0 +1,11 @@
+[client]
+bridge-hostname: sigul-bridge.onap.org
+bridge-port: 44334
+server-hostname: sigul-server.onap-sigul-bridge.onap-sigul.svc.cluster.local
+client-cert-nickname: sigul-client-cert
+user-name: $SIGUL_MODERN_CONFIG_USR
+
+[nss]
+nss-dir: /home/jenkins/sigul
+nss-password: $SIGUL_MODERN_CONFIG_PSW
+nss-min-tls: tls1.2
