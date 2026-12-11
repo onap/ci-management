@@ -1,0 +1,127 @@
+---
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The Linux Foundation
+
+# Sigul canary: proves that a build agent can sign through the containerised
+# Sigul service before release jobs move to it, and checks it afterwards.
+#
+# One job per agent label that release and Maven stage jobs use. Each signs
+# a throwaway file with global-jjb's lf-sigul-sign-dir, and a tag in a
+# throwaway repository with global-jjb's tag-git-repo, using the -modern
+# managed files and the Sigul client image rather than the global defaults.
+# Both signatures must verify against SIGNING_PUBKEY and come from the
+# release key below. Nothing is pushed, archived or published. Run by hand.
+
+- job-template:
+    name: "{project-name}-sigul-modern-canary-{build-node}"
+    id: onap-sigul-modern-canary
+    description: >
+      Sigul canary: signs a throwaway file and a throwaway local tag through
+      the containerised Sigul service, with the Sigul client image and the
+      -modern managed files, and checks both signatures. Pushes and
+      publishes nothing. Run by hand.
+
+    project-type: freestyle
+    node: "{build-node}"
+    concurrent: false
+    disabled: false
+    build-days-to-keep: 30
+    build-timeout: 30
+    git-url: "$GIT_URL/$PROJECT"
+    submodule-timeout: 10
+    submodule-disable: false
+
+    properties:
+      - lf-infra-properties:
+          build-days-to-keep: "{build-days-to-keep}"
+
+    parameters:
+      - lf-infra-parameters:
+          project: "{project}"
+          branch: "{branch}"
+          stream: "{stream}"
+
+    scm:
+      # The checkout supplies the global-jjb submodule, whose
+      # release-job.sh holds the tag-git-repo function under test.
+      - lf-infra-gerrit-scm:
+          git-url: "{git-url}"
+          refspec: ""
+          branch: "{branch}"
+          submodule-recursive: false
+          submodule-timeout: "{submodule-timeout}"
+          submodule-disable: "{submodule-disable}"
+          choosing-strategy: default
+          jenkins-ssh-credential: "{jenkins-ssh-credential}"
+
+    wrappers:
+      - lf-infra-wrappers:
+          build-timeout: "{build-timeout}"
+          jenkins-ssh-credential: "{jenkins-ssh-credential}"
+
+    builders:
+      - lf-infra-pre-build
+      - shell: |
+          #!/bin/bash
+          set -eu -o pipefail
+          mkdir -p "$WORKSPACE/sigul-canary-data"
+          echo "Sigul canary $BUILD_TAG: not a release" > "$WORKSPACE/sigul-canary-data/CANARY.txt"
+      - lf-sigul-sign-dir:
+          sign-artifacts: true
+          sign-dir: "$WORKSPACE/sigul-canary-data"
+          sign-mode: serial
+          sigul_config_file_id: "{sigul_config_file_id}"
+          sigul_password_file_id: "{sigul_password_file_id}"
+          sigul_pki_file_id: "{sigul_pki_file_id}"
+          sigul_client_image: "{sigul_client_image}"
+      - config-file-provider:
+          files:
+            - file-id: signing-pubkey
+              variable: SIGNING_PUBKEY
+      - inject:
+          properties-content: |
+            EXPECTED_PRIMARY={expected-primary}
+            SIGUL_CLIENT_IMAGE={sigul_client_image}
+      - shell: !include-raw-escape: ../../shell/sigul-canary-data.sh
+      - config-file-provider:
+          files:
+            - file-id: "{sigul_config_file_id}"
+              variable: SIGUL_CONFIG
+            - file-id: "{sigul_password_file_id}"
+              variable: SIGUL_PASSWORD
+            - file-id: "{sigul_pki_file_id}"
+              variable: SIGUL_PKI
+      - shell: !include-raw-escape: ../../global-jjb/shell/sigul-configuration.sh
+      - shell: !include-raw-escape: ../../shell/sigul-canary-tag.sh
+      - shell: !include-raw-escape: ../../global-jjb/shell/sigul-configuration-cleanup.sh
+
+    publishers:
+      - lf-infra-publish
+
+- project:
+    name: sigul-modern-canary
+    jobs:
+      - onap-sigul-modern-canary
+
+    project: ci-management
+    project-name: ci-management
+    branch: master
+    stream: master
+    # The labels the signing jobs run on: release jobs on centos7, Maven
+    # stage jobs on the others.
+    build-node:
+      - centos7-docker-2c-1g
+      - centos8-docker-4c-4g
+      - ubuntu1804-docker-8c-8g
+      - ubuntu2204-docker-8c-8g
+    # The containerised service: the client image (v2.13.1, amd64 manifest,
+    # as the CentOS 7 agents' Docker cannot pick from an index) and the
+    # managed files holding its credentials.
+    sigul_client_image: >-
+      ghcr.io/lfreleng-actions/sigul-docker-k8s/client@sha256:23786104b4859a19ffc58fe1df2b73d5b888dbdea32e0372c44c70c3dbee0233
+    sigul_config_file_id: sigul-config-modern
+    sigul_password_file_id: sigul-password-modern
+    sigul_pki_file_id: sigul-pki-modern
+    # onap-release-2020, the key SIGUL_KEY names: every signature must be
+    # its.
+    expected-primary: 63DDFF3B52B3F1AD3709C15144931D585CCBDA33
