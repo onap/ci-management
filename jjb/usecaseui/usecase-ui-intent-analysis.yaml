@@ -6,6 +6,8 @@
     stream:
       - "master":
           branch: "master"
+          maven-version: "mvn39"
+          mvn-version: "mvn39"
       - "newdelhi":
           branch: "newdelhi"
     mvn-settings: "usecase-ui-intent-analysis-settings"
