@@ -25,6 +25,11 @@
           container-staging-registry: "nexus3.onap.org:10003"
       - "{project-name}-gerrit-release-jobs":
           build-node: centos7-docker-2c-1g
+          sigul_client_image: >-
+            ghcr.io/lfreleng-actions/sigul-docker-k8s/client@sha256:23786104b4859a19ffc58fe1df2b73d5b888dbdea32e0372c44c70c3dbee0233
+          sigul_config_file_id: sigul-config-modern
+          sigul_password_file_id: sigul-password-modern
+          sigul_pki_file_id: sigul-pki-modern
     project: "so/adapters/so-cnf-adapter"
     stream:
       - "master":
